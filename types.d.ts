@@ -1,87 +1,72 @@
-declare module 'mimetics' {
-  /**
-   * File type definition object.
-   */
+declare namespace mimetics {
+  type MagicByte = number | '*'
+
   interface FileType {
+    id?: symbol
+    score?: number
     tag: string
     type: string
     ext: string | string[]
     mime: string
-    score?: number
-    pattern?: RegExp
-    zipped?: boolean | string[]
-    magic?: number[] | number[][]
+    magic?: MagicByte[] | MagicByte[][] | null
+    pattern?: RegExp | null
+    zipped?: boolean | string | string[]
   }
 
-  /**
-   * CONSTANTS used in Mimetics library.
-   */
-  export const CONSTANTS: {
-    BUFFER_CHECK_SIZE: number
-    MAGIC_NUMBER_SCORE: number
-    ZIP_HEADER_SCORE: number
+  interface Detection {
+    tag: string
+    type: string
+    ext: string | null
+    exts: string[]
+    mime: string
   }
 
-  /**
-   * Error messages used in the Mimetics library.
-   */
-  export const ERRORS: {
-    INVALID_BUFFER: string
+  type FileDetection = (FileType | Detection) & {
+    name?: string
+    slug?: string
+    path?: string
   }
 
-  /**
-   * Mimetics class for detecting file types based on magic bytes, patterns, and other properties.
-   */
-  class Mimetics {
-    /**
-     * Synchronously parses a buffer to identify the file type.
-     * @param buffer - The file buffer to parse.
-     * @param name - Optional file name, useful for detection.
-     * @returns A file type object or null if no match is found.
-     */
-    parse(buffer: Uint8Array | ArrayBuffer, name?: string): FileType | null
+  interface ScoringValues {
+    magic: number
+    content: number
+    fileExtension: number
+    zipHeader: number
+  }
 
-    /**
-     * Synchronously parses a buffer and returns all matching file types.
-     * @param buffer - The file buffer to parse.
-     * @param name - Optional file name, useful for detection.
-     * @returns Array of matching file types.
-     */
-    parseSync(buffer: Uint8Array | ArrayBuffer, name?: string): FileType[]
+  interface Mimetics {
+    parse(
+      buffer: Uint8Array | ArrayBuffer,
+      name?: string
+    ): FileType | Detection
 
-    /**
-     * Asynchronously parses a buffer to identify the file type, with support for ZIP analysis.
-     * @param buffer - The file buffer to parse.
-     * @param name - Optional file name, useful for detection.
-     * @returns A promise resolving to a file type object or null if no match is found.
-     */
-    parseAsync(buffer: Uint8Array | ArrayBuffer, name?: string): Promise<FileType | null>
+    parseSync(
+      buffer: Uint8Array | ArrayBuffer,
+      name?: string
+    ): Array<FileType | Detection>
 
-    /**
-     * Determines file type from a file name extension.
-     * @param filePath - Path or name of the file.
-     * @returns File type object based on the extension or null if not found.
-     */
-    fromName(filePath: string): FileType | null
+    parseAsync(
+      buffer: Uint8Array | ArrayBuffer,
+      name?: string
+    ): Promise<Detection>
 
-    /**
-     * Asynchronously determines file type from a File object in a browser environment.
-     * @param file - The file object to analyze.
-     * @returns A promise resolving to a file type object.
-     */
-    fromFile(file: File): Promise<FileType | null>
+    fromName(filePath: string): Detection
 
-    /**
-     * Adds custom file definitions.
-     * @param definitions - Array of custom definitions to add.
-     */
+    fromFile(file: File | Blob): Promise<FileDetection>
+
     addDefinitions(definitions: FileType | FileType[]): void
+    magicMatch(magic: MagicByte[] | MagicByte[][],
+      buffer: Uint8Array | ArrayBuffer): boolean
   }
 
-  /**
-   * The singleton instance of Mimetics.
-   */
-  declare const mimetics: Mimetics
+  interface MimeticsExport extends Mimetics {
+    (buffer: Uint8Array | ArrayBuffer,
+      name?: string): FileType | Detection
+    new(customDefinitions?: FileType[],
+      scoringValues?: ScoringValues): Mimetics
+  }
 
-  export default mimetics
 }
+
+declare const mimetics: mimetics.MimeticsExport
+export = mimetics

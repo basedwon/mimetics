@@ -1,2 +1,1 @@
-const foo = 'bar'
-console.log(foo) // => bar
+const value = 1

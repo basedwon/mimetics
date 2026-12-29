@@ -1,0 +1,2 @@
+# Preserve native batch line endings in the fixture corpus.
+fixtures/*.bat -text whitespace=cr-at-eol

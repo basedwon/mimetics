@@ -1,269 +1,81 @@
-## Classes
-
-<dl>
-<dt><a href="#Mimetics">Mimetics</a></dt>
-<dd></dd>
-</dl>
+# API reference
 
-## Members
+`mimetics` is a CommonJS module that identifies data from signatures, content
+patterns, and optional filenames. It accepts `Buffer` (a `Uint8Array`),
+`Uint8Array`, and `ArrayBuffer` inputs.
 
-<dl>
-<dt><a href="#CONSTANTS">CONSTANTS</a> : <code>Object</code></dt>
-<dd><p>Collection of constants used in the Mimetics library.</p>
-</dd>
-<dt><a href="#ERRORS">ERRORS</a> : <code>Object.&lt;string, string&gt;</code></dt>
-<dd><p>Collection of error messages used in the library.</p>
-</dd>
-</dl>
+```javascript
+const Mimetics = require('mimetics')
+const buffer = Uint8Array.of(0x89, 0x50, 0x4e, 0x47)
+const result = Mimetics.parse(buffer, 'image.png')
+```
 
-<a name="Mimetics"></a>
+The export is callable as `Mimetics(buffer, name)`, constructable as `new Mimetics()`, and exposes the singleton methods directly. The constructor and custom definitions share one process-wide instance.
 
-## Mimetics
-**Kind**: global class  
+## Results
 
-* [Mimetics](#Mimetics)
-    * [new Mimetics()](#new_Mimetics_new)
-    * [.parse(buffer, name)](#Mimetics+parse) ⇒ <code>Object</code> \| <code>null</code>
-    * [.parseSync(buffer, name)](#Mimetics+parseSync) ⇒ <code>Array.&lt;Object&gt;</code>
-    * [.parseAsync(buffer, name)](#Mimetics+parseAsync) ⇒ <code>Promise.&lt;(Object\|null)&gt;</code>
-    * [.magicMatch(magic, buffer)](#Mimetics+magicMatch) ⇒ <code>boolean</code>
-    * [.detectByMagicNumber(buffer)](#Mimetics+detectByMagicNumber) ⇒ <code>Array.&lt;Object&gt;</code>
-    * [.sortMatches(matches)](#Mimetics+sortMatches) ⇒ <code>Array.&lt;Object&gt;</code>
-    * [.analyzeZipContents(buffer, matches)](#Mimetics+analyzeZipContents) ⇒ <code>Promise.&lt;Array.&lt;Object&gt;&gt;</code>
-    * [.sniffContent(buffer)](#Mimetics+sniffContent) ⇒ <code>Array.&lt;Object&gt;</code>
-    * [.decodeBufferToString(buffer)](#Mimetics+decodeBufferToString) ⇒ <code>string</code>
-    * [.buildResponse(definition)](#Mimetics+buildResponse) ⇒ <code>Object</code> \| <code>null</code>
-    * [.defaultResponse()](#Mimetics+defaultResponse) ⇒ <code>Object</code>
-    * [.validateBuffer(buffer)](#Mimetics+validateBuffer)
-    * [.parseFileName(filePath)](#Mimetics+parseFileName) ⇒ <code>Object</code>
-    * [.fromName(filePath)](#Mimetics+fromName) ⇒ <code>Object</code>
-    * [.getBufferFromFile(file)](#Mimetics+getBufferFromFile) ⇒ <code>Promise.&lt;Uint8Array&gt;</code>
-    * [.fromFile(file)](#Mimetics+fromFile) ⇒ <code>Promise.&lt;Object&gt;</code>
+A normalized result has this shape:
 
-<a name="new_Mimetics_new"></a>
+```javascript
+{
+  tag: 'image',
+  type: 'png',
+  ext: 'png',
+  exts: ['png'],
+  mime: 'image/png',
+}
+```
 
-### new Mimetics()
-Singleton instance of Mimetics
+Unknown data and unknown filenames fall back to the `text/plain` text
+definition. They do not return `null` for valid inputs.
 
-**Returns**: [<code>Mimetics</code>](#Mimetics) - - Singleton instance of Mimetics class  
-<a name="Mimetics+parse"></a>
+`parse` and `parseSync` preserve the matched definition object for a direct
+match. Its `ext` can be a string or an array and it can include definition
+fields such as `id`, `magic`, `pattern`, and `zipped`. Their fallback is the
+normalized text result. `parseAsync` and `fromName` always return normalized
+results.
 
-### mimetics.parse(buffer, name) ⇒ <code>Object</code> \| <code>null</code>
-Parses the buffer synchronously and returns the first matching file type.
+## `parse(buffer, name?)`
 
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Object</code> \| <code>null</code> - - File type object or null if no match found.  
+Synchronously returns the first matching definition, or the text fallback.
+`name` contributes extension scoring but does not replace a stronger signature
+match.
 
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer to parse. |
-| name | <code>string</code> | Optional name of the file. |
+## `parseSync(buffer, name?)`
 
-<a name="Mimetics+parseSync"></a>
+Synchronously returns every matching definition ordered by score, or one text
+fallback result. This is useful when formats intentionally share signatures.
 
-### mimetics.parseSync(buffer, name) ⇒ <code>Array.&lt;Object&gt;</code>
-Parses the buffer and returns all matching file types.
+## `parseAsync(buffer, name?)`
 
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Array.&lt;Object&gt;</code> - - List of matching file types.  
+Returns a promise for a normalized result. When the winning candidate is a ZIP
+format and the payload has a ZIP signature, it inspects the archive for Office
+Open XML entries. Subtypes whose required files are absent are excluded from asynchronous selection, even with a matching filename. Malformed ZIP payloads with a ZIP signature reject with the
+underlying archive error.
 
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer to parse. |
-| name | <code>string</code> | Optional name of the file. |
+## `fromName(filePath)`
 
-<a name="Mimetics+parseAsync"></a>
+Returns a normalized result based on the filename extension, or the text
+fallback when no extension is known. Both path separators are accepted; extension matching is case-insensitive and extensionless or dot-only names do not invent an extension.
 
-### mimetics.parseAsync(buffer, name) ⇒ <code>Promise.&lt;(Object\|null)&gt;</code>
-Parses the buffer asynchronously, analyzing ZIP contents if necessary.
+## `fromFile(file)`
 
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Promise.&lt;(Object\|null)&gt;</code> - - Promise resolving to the matching file type or null.  
+Browser-only helper that reads a `File` or `Blob` with `FileReader`, detects its bytes,
+and adds `name`, `slug`, `path`, and `ext` filename metadata when available.
+It returns a promise for a raw or normalized result with optional filename metadata. A named file's observed extension is retained as metadata; this helper does not perform ZIP member analysis.
 
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer to parse. |
-| name | <code>string</code> | Optional name of the file. |
+## `addDefinitions(definitions)`
 
-<a name="Mimetics+magicMatch"></a>
+Adds one definition or an array of definitions to the process-wide singleton.
+Definitions provide `tag`, `type`, `ext`, `mime`, and optional `magic`,
+`pattern`, or `zipped` matching fields. Definitions without an `id` receive
+one automatically.
 
-### mimetics.magicMatch(magic, buffer) ⇒ <code>boolean</code>
-Matches a buffer against a specified magic byte sequence.
+## Compatibility notes
 
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>boolean</code> - - True if magic bytes match, otherwise false.  
+ZIP is the result for EPUB input under the current table. PDF remains in the
+current `image` tag. MKV and WebM share an EBML signature; without a helpful
+filename, definition ordering selects MKV. Legacy OLE Office formats likewise
+share a signature and use filename scoring or definition ordering.
 
-| Param | Type | Description |
-| --- | --- | --- |
-| magic | <code>Array.&lt;number&gt;</code> \| <code>Array.&lt;Array.&lt;number&gt;&gt;</code> | Expected magic byte(s). |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The buffer to match against. |
-
-<a name="Mimetics+detectByMagicNumber"></a>
-
-### mimetics.detectByMagicNumber(buffer) ⇒ <code>Array.&lt;Object&gt;</code>
-Detects file type based on magic numbers within the buffer.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Array.&lt;Object&gt;</code> - - Array of matching file definitions with scores.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer. |
-
-<a name="Mimetics+sortMatches"></a>
-
-### mimetics.sortMatches(matches) ⇒ <code>Array.&lt;Object&gt;</code>
-Sorts matches by their score in descending order.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Array.&lt;Object&gt;</code> - - Sorted matches.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| matches | <code>Array.&lt;Object&gt;</code> | List of matches to sort. |
-
-<a name="Mimetics+analyzeZipContents"></a>
-
-### mimetics.analyzeZipContents(buffer, matches) ⇒ <code>Promise.&lt;Array.&lt;Object&gt;&gt;</code>
-Analyzes ZIP contents for matching definitions based on required internal files.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Promise.&lt;Array.&lt;Object&gt;&gt;</code> - - Array of verified matches with updated scores.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The ZIP file buffer. |
-| matches | <code>Array.&lt;Object&gt;</code> | List of initial matches to verify. |
-
-<a name="Mimetics+sniffContent"></a>
-
-### mimetics.sniffContent(buffer) ⇒ <code>Array.&lt;Object&gt;</code>
-Attempts to match file type based on content patterns.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Array.&lt;Object&gt;</code> - - Array of file type definitions that match by content pattern.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer. |
-
-<a name="Mimetics+decodeBufferToString"></a>
-
-### mimetics.decodeBufferToString(buffer) ⇒ <code>string</code>
-Decodes a buffer into a string for pattern matching.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>string</code> - - Decoded string content.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The file buffer. |
-
-<a name="Mimetics+buildResponse"></a>
-
-### mimetics.buildResponse(definition) ⇒ <code>Object</code> \| <code>null</code>
-Constructs a response object based on a file type definition.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Object</code> \| <code>null</code> - - Constructed response object, or null if no definition provided.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| definition | <code>Object</code> | The file type definition. |
-
-<a name="Mimetics+defaultResponse"></a>
-
-### mimetics.defaultResponse() ⇒ <code>Object</code>
-Returns a default response, typically for unknown or generic text file types.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Object</code> - - Default response object.  
-<a name="Mimetics+validateBuffer"></a>
-
-### mimetics.validateBuffer(buffer)
-Validates the provided buffer to ensure it’s a valid file buffer.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Throws**:
-
-- <code>Error</code> - Throws if buffer is invalid.
-
-
-| Param | Type | Description |
-| --- | --- | --- |
-| buffer | <code>Uint8Array</code> \| <code>ArrayBuffer</code> | The buffer to validate. |
-
-<a name="Mimetics+parseFileName"></a>
-
-### mimetics.parseFileName(filePath) ⇒ <code>Object</code>
-Parses a file name to extract metadata like extension and slug.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Object</code> - - Object with parsed name, slug, path, and extension.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| filePath | <code>string</code> | Path or name of the file. |
-
-<a name="Mimetics+fromName"></a>
-
-### mimetics.fromName(filePath) ⇒ <code>Object</code>
-Determines file type from file name extension.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Object</code> - - File type definition or default response if not found.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| filePath | <code>string</code> | Path or name of the file. |
-
-<a name="Mimetics+getBufferFromFile"></a>
-
-### mimetics.getBufferFromFile(file) ⇒ <code>Promise.&lt;Uint8Array&gt;</code>
-Converts a file to a buffer asynchronously.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Promise.&lt;Uint8Array&gt;</code> - - Promise resolving to the file buffer.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| file | <code>File</code> | The file object to read. |
-
-<a name="Mimetics+fromFile"></a>
-
-### mimetics.fromFile(file) ⇒ <code>Promise.&lt;Object&gt;</code>
-Determines file type from a file object by reading its buffer and name.
-
-**Kind**: instance method of [<code>Mimetics</code>](#Mimetics)  
-**Returns**: <code>Promise.&lt;Object&gt;</code> - - Promise resolving to file type definition or null if not found.  
-
-| Param | Type | Description |
-| --- | --- | --- |
-| file | <code>File</code> | The file object to analyze. |
-
-<a name="CONSTANTS"></a>
-
-## CONSTANTS : <code>Object</code>
-Collection of constants used in the Mimetics library.
-
-**Kind**: global variable  
-**Properties**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| BUFFER_CHECK_SIZE | <code>number</code> | Number of bytes to check in a buffer for type detection. |
-| MAGIC_NUMBER_SCORE | <code>number</code> | Score assigned to a file type when a magic number match is found. |
-| ZIP_HEADER_SCORE | <code>number</code> | Additional score given to ZIP files that contain specific internal files. |
-
-<a name="ERRORS"></a>
-
-## ERRORS : <code>Object.&lt;string, string&gt;</code>
-Collection of error messages used in the library.
-
-**Kind**: global variable  
-**Properties**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| INVALID_BUFFER | <code>string</code> | Error message for invalid buffer input. |
-
+MP4 and QuickTime are distinguished by recognized major brands rather than file-type box length. Unrecognized brands and incomplete headers are not identified from those bytes alone. Detection is advisory and does not validate file integrity, contents or safety. Content patterns are bounded to the first 100 bytes, and filename-only hints may be wrong.

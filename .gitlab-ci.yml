@@ -1,8 +1,0 @@
-image: node:16
-
-before_script:
-  - npm install
-
-test:
-  script:
-    - npm run test

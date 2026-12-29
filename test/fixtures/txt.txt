@@ -1,2 +1,1 @@
-﻿Mimetics
-The txt
+A small plain-text specimen.

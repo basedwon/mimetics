@@ -1,6 +1,6 @@
 {
   "name": "mimetics",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Identifies file types based on magic bytes, patterns, and other unique file attributes.",
   "author": "Basedwon <basedwon@protonmail.com>",
   "license": "MIT",
@@ -84,5 +84,9 @@
     "mediatype detection",
     "binary file detection",
     "text file detection"
-  ]
+  ],
+  "engines": {
+    "node": ">=16",
+    "npm": ">=8"
+  }
 }
